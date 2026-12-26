@@ -8,13 +8,14 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 import numpy as np
+import shapely
 from pyproj import Transformer
 from rasterio.features import shapes
-from rasterio.transform import Affine
+from rasterio.windows import Window
+from rasterio.windows import transform as window_transform
 from scipy import ndimage
 from shapely.geometry import MultiPolygon, Polygon, mapping, shape
 from shapely.geometry.polygon import orient
-from shapely.ops import transform as shapely_transform
 from shapely.ops import unary_union
 from sklearn.ensemble import IsolationForest
 
@@ -79,7 +80,17 @@ def classify_pixels(ch: dict[str, np.ndarray]) -> np.ndarray:
         # Bare or arid surfaces: new pads and structures brighten red and SWIR.
         (ch["ndvi_before"] < 0.30) & (red >= 0.06) & (swir1 >= 0.05) & (dbi >= 0.03)
     )
-    vegetation = dvi <= -0.12
+    # Arid land can become brighter or darker when graded or covered by structures.
+    arid_disturbance = (
+        (ch["ndvi_before"] < 0.25)
+        & (ch["ndvi_after"] < 0.25)
+        & (dvi < 0.10)
+        & (ch["cva"] >= 0.12)
+        & (np.abs(swir1) >= 0.04)
+        & ((ch["ndwi_before"] <= 0) | (ch["ndwi_after"] <= 0))
+    )
+    construction |= arid_disturbance
+    vegetation = (dvi <= -0.12) & (ch["ndvi_before"] >= 0.20)
 
     classes = np.full(dvi.shape, 5, dtype=np.uint8)
     classes[vegetation] = 2
@@ -143,6 +154,10 @@ def detect(before: Scene, after: Scene, config: DetectorConfig | None = None) ->
         | ((strength_values >= 0.8) & (forest_scores >= threshold + 0.08))
     )
 
+    # Normalized indices are unstable over very dark water. Ignore negligible
+    # absolute reflectance changes regardless of their index ratios.
+    detected_values &= features[:, -1] * cfg.sensitivity >= 0.06
+
     forest_component = np.clip((forest_scores - 0.35) / 0.35, 0, 1)
     magnitude_component = 1 - np.exp(-np.maximum(strength_values, 0) / 2.5)
     severity_values = np.clip(100 * (0.75 * magnitude_component + 0.25 * forest_component), 0, 100)
@@ -165,6 +180,11 @@ def detect(before: Scene, after: Scene, config: DetectorConfig | None = None) ->
         mask &= valid
 
     transformer = Transformer.from_crs(before.grid.crs, "EPSG:4326", always_xy=True)
+
+    def to_wgs84(coords: np.ndarray) -> np.ndarray:
+        x, y = transformer.transform(coords[:, 0], coords[:, 1])
+        return np.column_stack((x, y))
+
     connectivity = np.ones((3, 3), dtype=np.uint8)
     labels = np.zeros(valid.shape, dtype=np.int32)
     kept = np.zeros(valid.shape, dtype=bool)
@@ -188,7 +208,9 @@ def detect(before: Scene, after: Scene, config: DetectorConfig | None = None) ->
                 continue
             local = components[sl] == component_id
             row0, col0 = sl[0].start, sl[1].start
-            local_transform = before.grid.transform * Affine.translation(col0, row0)
+            local_transform = window_transform(
+                Window(col0, row0, local.shape[1], local.shape[0]), before.grid.transform
+            )
             polygons = [
                 shape(geom)
                 for geom, value in shapes(
@@ -200,7 +222,7 @@ def detect(before: Scene, after: Scene, config: DetectorConfig | None = None) ->
                 if value == 1
             ]
             polygon = unary_union(polygons)
-            geographic = shapely_transform(transformer.transform, polygon)
+            geographic = shapely.transform(polygon, to_wgs84)
             if not geographic.is_valid:
                 geographic = geographic.buffer(0)
             if isinstance(geographic, Polygon):
