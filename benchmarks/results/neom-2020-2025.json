@@ -1,0 +1,108 @@
+{
+  "measured_at": "2026-12-26T12:40:48+00:00",
+  "mode": "live",
+  "bbox": [
+    35.25,
+    27.89,
+    35.33,
+    27.96
+  ],
+  "t0": "2020-08-01/2020-08-31",
+  "t1": "2025-08-01/2025-08-31",
+  "resolution_m": 20.0,
+  "max_cloud": 20.0,
+  "before": {
+    "id": "S2B_36RYR_20200825_1_L2A",
+    "datetime": "2020-08-25T08:22:34.367000Z",
+    "cloud_cover": 0.029695,
+    "platform": "sentinel-2b",
+    "processing_baseline": "05.00",
+    "collection": "sentinel-2-l2a",
+    "synthetic": false
+  },
+  "after": {
+    "id": "S2B_36RYR_20250829_0_L2A",
+    "datetime": "2025-08-29T08:22:32.082000Z",
+    "cloud_cover": 0.038938,
+    "platform": "sentinel-2b",
+    "processing_baseline": "05.11",
+    "collection": "sentinel-2-l2a",
+    "synthetic": false
+  },
+  "grid_shape": [
+    396,
+    402
+  ],
+  "total_pixels": 159192,
+  "valid_pixels": 152601,
+  "repeats": 3,
+  "timings": {
+    "stac_search_s": 1.415937,
+    "cog_read_s": 1.643756,
+    "spectral_s": 0.012828,
+    "inference_s": 1.188942,
+    "vectorization_s": 0.06642,
+    "spectral_and_inference_s": 1.20177,
+    "export_s": 0.675643,
+    "pipeline_s": 5.003526
+  },
+  "detection_runs": [
+    {
+      "spectral_s": 0.019660200996440835,
+      "inference_s": 1.1982534779963316,
+      "vectorization_s": 0.06722929498937447
+    },
+    {
+      "spectral_s": 0.01247271899774205,
+      "inference_s": 1.188941660002456,
+      "vectorization_s": 0.06641962898720521
+    },
+    {
+      "spectral_s": 0.012828222999814898,
+      "inference_s": 1.186530713996035,
+      "vectorization_s": 0.06623298300837632
+    }
+  ],
+  "throughput": {
+    "valid_pixels_per_s": 126980.22,
+    "grid_pixels_per_s": 132464.63,
+    "detection_pixels_per_s": 125526.98
+  },
+  "anomalies_detected": 59,
+  "changed_area_ha": 218.56,
+  "by_class": {
+    "construction_or_clearing": {
+      "count": 54,
+      "area_ha": 212.68
+    },
+    "vegetation_loss": {
+      "count": 0,
+      "area_ha": 0
+    },
+    "water_change": {
+      "count": 1,
+      "area_ha": 0.52
+    },
+    "thermal_or_burn_disturbance": {
+      "count": 0,
+      "area_ha": 0
+    },
+    "surface_anomaly": {
+      "count": 4,
+      "area_ha": 5.36
+    }
+  },
+  "environment": {
+    "platform": "Linux-6.12.115+-x86_64-with-glibc2.41",
+    "python": "3.13.5",
+    "cpu_count": 8,
+    "processor": "Intel(R) Xeon(R) Processor",
+    "packages": {
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "scikit-learn": "1.10.0",
+      "rasterio": "1.5.2",
+      "shapely": "2.2.0"
+    }
+  }
+}

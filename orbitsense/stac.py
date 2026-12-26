@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -44,6 +45,10 @@ GDAL_OPTIONS = {
     "GDAL_HTTP_TIMEOUT": "60",
     "GDAL_CACHEMAX": 128,
 }
+
+
+# GDAL reprojection of in-memory arrays is serialized; remote reads remain parallel.
+REPROJECTION_LOCK = threading.RLock()
 
 
 class OrbitSenseError(RuntimeError):
@@ -298,7 +303,9 @@ def read_window(
         if ratio >= 2:
             out_h = max(1, math.ceil(out_h / ratio))
             out_w = max(1, math.ceil(out_w / ratio))
-            source_transform = source_transform * Affine.scale((c1 - c0) / out_w, (r1 - r0) / out_h)
+            t = source_transform
+            sx, sy = (c1 - c0) / out_w, (r1 - r0) / out_h
+            source_transform = Affine(t.a * sx, t.b * sy, t.c, t.d * sx, t.e * sy, t.f)
         resampling = Resampling.nearest if categorical else Resampling.bilinear
         data = src.read(
             1,
@@ -310,17 +317,18 @@ def read_window(
             if ratio >= 2
             else Resampling.nearest,
         ).astype(dtype, copy=False)
-        reproject(
-            source=data,
-            destination=destination,
-            src_transform=source_transform,
-            src_crs=src.crs,
-            src_nodata=fill,
-            dst_transform=grid.transform,
-            dst_crs=grid.crs,
-            dst_nodata=fill,
-            resampling=resampling,
-        )
+        with REPROJECTION_LOCK:
+            reproject(
+                source=data,
+                destination=destination,
+                src_transform=source_transform,
+                src_crs=src.crs,
+                src_nodata=fill,
+                dst_transform=grid.transform,
+                dst_crs=grid.crs,
+                dst_nodata=fill,
+                resampling=resampling,
+            )
         return destination
 
 

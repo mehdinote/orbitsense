@@ -195,7 +195,7 @@ function popup(f){
 const entries=data.features.map(f=>{
  const p=f.properties,c=color(p.severity);
  const layer=L.geoJSON(f,{style:{color:c,weight:1.6,fillColor:c,fillOpacity:.38}});
- layer.bindPopup(()=>popup(f),{maxWidth:320});
+ layer.eachLayer(l=>l.bindPopup(()=>popup(f),{maxWidth:320}));
  const button=document.createElement("button");button.className="item";
  const dot=document.createElement("span");dot.className="dot";dot.style.background=c;
  const name=document.createElement("span");name.className="name";name.textContent=names[p.change_type]||p.change_type;
